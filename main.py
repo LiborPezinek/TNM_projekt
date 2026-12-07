@@ -18,7 +18,7 @@ LABELS = {
     "01_okno.jpg": "Okno\nv protisvětle",
     "02_nocni_ulice.jpg": "Noční ulice\nv Praze",
     "03_papriky.jpg": "Barevné\npapriky",
-    "04_astronaut.jpg": "Šálek kávy",
+    "04_kava.png": "Šálek kávy",
 }
 # Výřezy z pracovních snímků v poměrných souřadnicích (x0, y0, x1, y1).
 DETAILS = {
