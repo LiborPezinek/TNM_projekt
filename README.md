@@ -1,5 +1,5 @@
 # TNM_projekt
-The  final project of the TNM subject
+Závěrečný projekt předmětu TNM.
 
 ## Porovnání algoritmů Retinex
 
