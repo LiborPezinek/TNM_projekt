@@ -28,7 +28,8 @@ DETAILS = {
 
 
 def load_rgb(path):
-    """Načte i cestu s diakritikou a omezí delší stranu na 1000 pixelů."""
+    """Načte vvstupní obrázek a omezí delší stranu na 1000 pixelů."""
+
     data = np.fromfile(path, dtype=np.uint8)
     bgr = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
     if bgr is None:
@@ -38,10 +39,13 @@ def load_rgb(path):
     if scale < 1:
         size = (max(1, round(width * scale)), max(1, round(height * scale)))
         bgr = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
+
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
 def save_rgb(path, rgb):
+    """Uloží výsledek jako PNG."""
+    
     ok, encoded = cv2.imencode(".png", cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
     if not ok:
         raise OSError(f"Nepodařilo se vytvořit PNG: {path}")
@@ -50,6 +54,7 @@ def save_rgb(path, rgb):
 
 def draw_table(rows, path):
     """Vykreslí řádky s názvem scény a sloupce se snímky jednotlivých metod."""
+
     count = len(rows)
     columns = len(rows[0][1])
     # Výška řádku zohledňuje poměr stran. Všechny metody zabírají stejnou šířku.
@@ -82,48 +87,63 @@ def draw_table(rows, path):
 
 
 def detail_row(images, specification):
+    """Vytvoří řádek s výřezem z pracovního snímku a vybranými metodami."""
+
     label, (x0, y0, x1, y1), methods = specification
     height, width = images["Originál"].shape[:2]
     left, right = round(x0 * width), round(x1 * width)
     top, bottom = round(y0 * height), round(y1 * height)
+
     return label, {name: images[name][top:bottom, left:right] for name in methods}
 
 
 def compare(input_dir, output_dir):
+    """Porovná metody na všech snímcích ve složce a uloží výsledky do výstupní složky."""
+
     if not input_dir.is_dir():
         raise ValueError(f"Vstupní složka neexistuje: {input_dir}")
     if input_dir.resolve() == output_dir.resolve():
         raise ValueError("Vyber pro výsledky jinou složku než pro vstupní fotografie.")
+
+    # Seřadí soubory podle názvu, připravý výstupní adresář.
     paths = sorted(
         (p for p in input_dir.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"}),
         key=lambda p: p.name.casefold(),
     )
     if not paths:
         raise ValueError(f"Ve složce nejsou žádné soubory JPG ani PNG: {input_dir}")
-
     demo = input_dir.resolve() == (PROJECT / "images").resolve()
     stems = Counter(p.stem.casefold() for p in paths)
     use_extensions = max(stems.values()) > 1
     rows, details = [], []
     output_dir.mkdir(parents=True, exist_ok=True)
+
     # Selhání při čtení snímku nebo výpočtu nepřepíše předchozí výsledky.
     with TemporaryDirectory(dir=output_dir) as temporary:
         stage = Path(temporary)
+
+        # Zpracuje všechny snímky a uloží výsledky do dočasné složky.
         for index, path in enumerate(paths, start=1):
             print(f"[{index}/{len(paths)}] {path.name}", flush=True)
+
+            # Načte snímek a aplikuje všechny metody.
             rgb = load_rgb(path)
             methods = apply_all(rgb)
+
+            # Uloží výsledné obrázky do podsložky pojmenované podle vstupního souboru.
             folder = stage / (path.name if use_extensions else path.stem)
             folder.mkdir()
             for name, result in methods.items():
                 save_rgb(folder / f"{name.lower()}.png", result)
 
+            # Připraví řádek s názvem scény a sloupci se snímky jednotlivých metod.
             panels = {"Originál": rgb, **methods}
             label = LABELS.get(path.name) if demo else None
             rows.append((label or fill(path.stem.replace("_", " "), width=14), panels))
             if demo and path.name in DETAILS:
                 details.append(detail_row(panels, DETAILS[path.name]))
 
+        # Vykreslí tabulku s výsledky a detailní výřezy.
         draw_table(rows, stage / "porovnani.png")
         if details:
             draw_table(details, stage / "detaily.png")
@@ -132,7 +152,6 @@ def compare(input_dir, output_dir):
                 target = output_dir / file.relative_to(stage)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 file.replace(target)
-    return output_dir / "porovnani.png"
 
 
 def main():
@@ -141,10 +160,10 @@ def main():
     parser.add_argument("--output", type=Path, default=PROJECT / "results", help="Složka pro výsledky.")
     args = parser.parse_args()
     try:
-        table = compare(args.input, args.output)
+        compare(args.input, args.output)
     except (ValueError, OSError, cv2.error) as error:
         parser.exit(1, f"Chyba: {error}\n")
-    print(f"Tabulka uložena do {table}")
+    print(f"Tabulka uložena.")
 
 
 if __name__ == "__main__":

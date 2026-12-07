@@ -2,7 +2,45 @@ import unittest
 
 import numpy as np
 
-from retinex import apply_all, msr, msrcp, msrcr, multi_scale, single_scale, ssr
+from retinex import (
+    preserve_chromaticity,
+    restore_color,
+    _rgb_float,
+    _stretch,
+    _uint8,
+    _working_sigmas,
+    apply_all,
+    multi_scale,
+    single_scale,
+)
+
+
+# Samostatné výpočty pro porovnání s dávkovým výsledkem apply_all.
+def ssr(rgb):
+    """Jedno měřítko, vypočtené nezávisle pro každý barevný kanál."""
+    source = _rgb_float(rgb)
+    middle = _working_sigmas(source)[1]
+    return _uint8(_stretch(single_scale(source, middle), source))
+
+
+def msr(rgb):
+    """Průměr tří měřítek s rovnoměrnými vahami."""
+    source = _rgb_float(rgb)
+    response = multi_scale(source, _working_sigmas(source))
+    return _uint8(_stretch(response, source))
+
+
+def msrcr(rgb):
+    """MSR s obnovou barev pomocí relativního zastoupení každého kanálu."""
+    source = _rgb_float(rgb)
+    response = multi_scale(source, _working_sigmas(source))
+    return restore_color(source, response)
+
+
+def msrcp(rgb):
+    """MSR na intenzitě, následovaný společnou změnou všech tří kanálů."""
+    source = _rgb_float(rgb)
+    return preserve_chromaticity(source, _working_sigmas(source))
 
 
 def color_scene():
@@ -57,7 +95,7 @@ class RetinexTests(unittest.TestCase):
         scales = (0.6, 3.2, 10.0)
         shifted = rgb.astype(float) + 1
         restoration = np.log(125 * shifted / shifted.sum(axis=2, keepdims=True))
-        result = msrcr(rgb)
+        result = apply_all(rgb)["MSRCR"]
         for c in range(3):
             raw = multi_scale(rgb[..., c], scales) * restoration[..., c]
             low, high = np.percentile(raw, (1, 99))
@@ -66,7 +104,7 @@ class RetinexTests(unittest.TestCase):
 
     def test_msrcp_changes_brightness_and_preserves_channel_ratios(self):
         rgb = color_scene()
-        result = msrcp(rgb)
+        result = apply_all(rgb)["MSRCP"]
         np.testing.assert_array_equal(result[0, 0], [0, 0, 0])
         self.assertFalse(np.array_equal(result, rgb))
         self.assertEqual(result.max(), 255)

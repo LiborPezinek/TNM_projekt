@@ -41,7 +41,7 @@ Na dodaných snímcích je dobře vidět rozdíl v práci s barvami. Po SSR a MS
 
 ## Jak probíhá výpočet
 
-Implementace je v [retinex.py](retinex.py). Funkce `ssr(rgb)`, `msr(rgb)`, `msrcr(rgb)` a `msrcp(rgb)` přijímají a vracejí pole NumPy typu `uint8` tvaru `(výška, šířka, 3)` v pořadí RGB. Funkce `apply_all(rgb)` vrací slovník výsledků a využívá společné mezivýpočty. Čtení fotografií, vykreslení a uložení zajišťuje [main.py](main.py).
+Funkce `apply_all(rgb)` v [retinex.py](retinex.py) přijímá pole NumPy typu `uint8` tvaru `(výška, šířka, 3)` v pořadí RGB. Vrací slovník výstupů stejného tvaru a typu s klíči `SSR`, `MSR`, `MSRCR` a `MSRCP`. Využívá společné mezivýpočty. V [test_retinex.py](test_retinex.py) se jednotlivé metody počítají také samostatně pro kontrolu shody s dávkovým výpočtem. Čtení fotografií, vykreslení a uložení zajišťuje [main.py](main.py).
 
 1. **Příprava.** Pro porovnání se větší fotografie poměrově zmenší na delší stranu 1000 px. U menších se zachovají původní rozměry. Všechny metody dostanou stejnou fotografii v RGB. Výpočty probíhají v plovoucí řádové čárce.
 2. **SSR.** Pro jednotlivé kanály se vypočítá `log(I + 1) − log(blur(I, σ) + 1)`. Gaussův filtr se zrcadlením na okrajích odhaduje okolní osvětlení. Pro referenční delší stranu 1000 px platí σ = 80 px. Všechna měřítka se násobí poměrem skutečné delší strany k 1000.
