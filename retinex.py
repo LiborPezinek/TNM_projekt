@@ -9,8 +9,9 @@ def _working_sigmas(rgb):
     ratio = max(rgb.shape[:2]) / 1000.0
     return (15 * ratio, 80 * ratio, 250 * ratio)
 
-def _stretch(response, original):
-    """Roztáhne 1. až 99. percentil každé složky na interval 0 až 255."""
+def _SCB(response, original):
+    """Simplest Color Balance. Roztáhne 1. až 99. percentil výsledku na interval 0 až 255."""
+    
     low, high = np.percentile(response, [1, 99], axis=(0, 1))
     span = high - low
     # Konstantní plocha může po konvoluci kolísat na úrovni zaokrouhlení.
@@ -71,11 +72,11 @@ def multi_scale(channel, sigmas):
 def restore_color(source, response):
     positive = source + 1.0
     factor = np.log(125.0 * positive / positive.sum(axis=2, keepdims=True))
-    return _uint8(_stretch(response * factor, source))
+    return _uint8(_SCB(response * factor, source))
 
 def preserve_chromaticity(source, sigmas):
     intensity = source.mean(axis=2)
-    target = _stretch(multi_scale(intensity, sigmas), intensity)
+    target = _SCB(multi_scale(intensity, sigmas), intensity)
     gain = np.divide(target, intensity, out=np.zeros_like(target), where=intensity > 0)
     # Jeden násobek pro celé RGB zachová poměr složek i u sytých barev.
     cap = 255.0 / np.maximum(source.max(axis=2), 1.0)
@@ -93,8 +94,8 @@ def apply_all(rgb):
     response = multi_scale(source, sigmas)
 
     return {
-        "SSR": _uint8(_stretch(middle_response, source)),
-        "MSR": _uint8(_stretch(response, source)),
+        "SSR": _uint8(_SCB(middle_response, source)),
+        "MSR": _uint8(_SCB(response, source)),
         "MSRCR": restore_color(source, response),
         "MSRCP": preserve_chromaticity(source, sigmas),
     }

@@ -6,7 +6,7 @@ from retinex import (
     preserve_chromaticity,
     restore_color,
     _rgb_float,
-    _stretch,
+    _SCB,
     _uint8,
     _working_sigmas,
     apply_all,
@@ -20,14 +20,14 @@ def ssr(rgb):
     """Jedno měřítko, vypočtené nezávisle pro každý barevný kanál."""
     source = _rgb_float(rgb)
     middle = _working_sigmas(source)[1]
-    return _uint8(_stretch(single_scale(source, middle), source))
+    return _uint8(_SCB(single_scale(source, middle), source))
 
 
 def msr(rgb):
     """Průměr tří měřítek s rovnoměrnými vahami."""
     source = _rgb_float(rgb)
     response = multi_scale(source, _working_sigmas(source))
-    return _uint8(_stretch(response, source))
+    return _uint8(_SCB(response, source))
 
 
 def msrcr(rgb):
