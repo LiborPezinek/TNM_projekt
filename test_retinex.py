@@ -53,6 +53,18 @@ def color_scene():
 
 
 class RetinexTests(unittest.TestCase):
+    def test_scb_percentile_mapping(self):
+        # Ze 101 uspořádaných hodnot jsou 1. a 99. percentil na indexech 1 a 99.
+        ramp = np.arange(101, dtype=float).reshape(1, 101)
+        expected = 255 * np.clip((ramp - 1) / 98, 0, 1)
+        response = np.stack((ramp - 50, ramp * 1e-13, np.zeros_like(ramp)), axis=-1)
+        original = np.full(response.shape, 42, dtype=np.uint8)
+        result = _SCB(response, original)
+        np.testing.assert_allclose(result[..., 0], expected)
+        np.testing.assert_allclose(result[..., 1], expected)
+        np.testing.assert_array_equal(result[..., 2], original[..., 2])
+        np.testing.assert_allclose(_SCB(ramp, original[..., 0]), expected)
+
     def test_batch_matches_individual_methods(self):
         rgb = color_scene()
         original = rgb.copy()
