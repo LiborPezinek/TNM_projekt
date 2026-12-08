@@ -62,7 +62,7 @@ def single_scale(channel, sigma):
     # chybu, kterou by normalizace mohla zesílit u konstantního kanálu.
     np.clip(convolution, source.min(axis=(0, 1)), source.max(axis=(0, 1)), out=convolution)
 
-    # r(x,y) = log I(x,y) - log[(G_sigma * I)(x,y)]
+    # r(x,y) = log(I(x,y) + 1) - log((G_sigma * I)(x,y) + 1)
     return np.log1p(source) - np.log1p(np.maximum(convolution, 0.0))
 
 
@@ -84,19 +84,24 @@ def restore_color(source, response):
     """MSR s obnovou barev pomocí Color Restoration Function."""
 
     positive_source = source + 1.0
-    # C(x,y) = log(125 * I(x,y) / sum(I(x,y)))
+    # C(x,y) = log(125 * (I(x,y) + 1) / sum(I(x,y) + 1))
     color_restoration_func = np.log(125.0 * positive_source / positive_source.sum(axis=2, keepdims=True))
 
     return _uint8(_SCB(response * color_restoration_func, source))
 
 def preserve_chromaticity(source, sigmas):
-    """MSR na společné intenzitní složce, společná změna všech tří barevných kanálů stejným násobkem."""
+    """MSR s uchováním chromatické složky."""
 
+    # J(x,y) = I(x,y) / sum(I(x,y))
     intensity = source.mean(axis=2)
+    # J' = SCB(r_j^MSR)
     target = _SCB(multi_scale(intensity, sigmas), intensity)
+    # A_1 = J' / J
     gain = np.divide(target, intensity, out=np.zeros_like(target), where=intensity > 0)
+    # A_2 = 255 / max(I)
     cap = 255.0 / np.maximum(source.max(axis=2), 1.0)
-    
+
+    # O(x,y) = I(x,y) * min(A_1, A_2)
     return _uint8(source * np.minimum(gain, cap)[:, :, None])
 
 
